@@ -45,8 +45,8 @@ class MainActivity : AppCompatActivity() {
     )
 
     // ── Word-building state ─────────────────────────────────
-    private val STABLE_FRAMES = 20
-    private val COOLDOWN_FRAMES = 15
+    private val STABLE_FRAMES = 10
+    private val COOLDOWN_FRAMES = 7
     private val predictionBuffer = ArrayDeque<String>()
     private var cooldownCounter = 0
     private val currentWord = StringBuilder()
