@@ -45,13 +45,18 @@ class MainActivity : AppCompatActivity() {
     )
 
     // ── Word-building state ─────────────────────────────────
+    private lateinit var sentenceText: TextView
+    private lateinit var spaceButton: Button
+
     private val STABLE_FRAMES = 10
     private val COOLDOWN_FRAMES = 7
+    private val NO_HAND_FRAMES_FOR_WORD_BREAK = 20
     private val predictionBuffer = ArrayDeque<String>()
     private var cooldownCounter = 0
     private val currentWord = StringBuilder()
+    private val sentence = StringBuilder()
     private var lastCommitted: String? = null
-
+    private var noHandFrameCount = 0
     private var lastInferenceStartTime = 0L
 
     private val requestPermissionLauncher =
@@ -70,11 +75,21 @@ class MainActivity : AppCompatActivity() {
         clearButton = findViewById(R.id.clearButton)
         debugToggle = findViewById(R.id.debugToggle)
 
+        sentenceText = findViewById(R.id.sentenceText)
+        spaceButton = findViewById(R.id.spaceButton)
+
+        spaceButton.setOnClickListener {
+            commitWordToSentence()
+            refreshTextViews()
+        }
+
         clearButton.setOnClickListener {
             currentWord.clear()
+            sentence.clear()
             lastCommitted = null
             predictionBuffer.clear()
-            wordText.text = "..."
+            noHandFrameCount = 0
+            refreshTextViews()
         }
 
         debugToggle.setOnClickListener {
@@ -92,6 +107,22 @@ class MainActivity : AppCompatActivity() {
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
+    }
+
+    private fun commitWordToSentence() {
+        if (currentWord.isNotEmpty()) {
+            if (sentence.isNotEmpty()) sentence.append(" ")
+            sentence.append(currentWord)
+            currentWord.clear()
+        }
+        lastCommitted = null
+        predictionBuffer.clear()
+        noHandFrameCount = 0
+    }
+
+    private fun refreshTextViews() {
+        sentenceText.text = if (sentence.isEmpty()) "..." else sentence.toString()
+        wordText.text = currentWord.toString()
     }
 
     private fun setupHandLandmarker() {
@@ -139,13 +170,21 @@ class MainActivity : AppCompatActivity() {
         if (result.landmarks().isEmpty()) {
             predictionBuffer.clear()
             lastCommitted = null
+            noHandFrameCount++
+
+            if (noHandFrameCount == NO_HAND_FRAMES_FOR_WORD_BREAK) {
+                commitWordToSentence()
+            }
+
             runOnUiThread {
                 handOverlay.setResults(emptyList(), input.width, input.height)
-                wordText.text = if (currentWord.isEmpty()) "..." else currentWord.toString()
+                refreshTextViews()
                 debugText.text = "No hand detected\nLandmark latency: ${landmarkLatencyMs}ms"
             }
             return
         }
+
+        noHandFrameCount = 0
 
         val landmarks = result.landmarks()[0]
 
@@ -231,7 +270,7 @@ class MainActivity : AppCompatActivity() {
         val indexTip = landmarks[8]
 
         runOnUiThread {
-            wordText.text = if (currentWord.isEmpty()) "..." else currentWord.toString()
+            refreshTextViews()
             debugText.text = buildString {
                 append("Status: $status\n")
                 append("Top3: $top3\n")
